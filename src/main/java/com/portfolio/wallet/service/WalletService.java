@@ -19,12 +19,17 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Currency;
+import java.util.Set;
 
 @Service
 public class WalletService {
 
     private static final int MAX_PAGE_SIZE = 100;
     private static final int MAX_PAGE_NUMBER = 10_000;
+    private static final Set<String> NON_CIRCULATING_CODES = Set.of(
+            "XXX", "XTS", "XAU", "XAG", "XPT", "XPD",
+            "XBA", "XBB", "XBC", "XBD", "XDR", "XSU", "XUA"
+    );
 
     private final WalletRepository walletRepository;
     private final LedgerEntryRepository ledgerEntryRepository;
@@ -87,7 +92,7 @@ public class WalletService {
     private void validateIsoCurrency(String currencyCode) {
         try {
             Currency currency = Currency.getInstance(currencyCode);
-            if (currencyCode.startsWith("X") || currency.getDefaultFractionDigits() != 2) {
+            if (NON_CIRCULATING_CODES.contains(currencyCode) || currency.getDefaultFractionDigits() != 2) {
                 throw new InvalidTransferException(
                         "Currency must be a standard 2-decimal ISO-4217 currency: " + currencyCode);
             }

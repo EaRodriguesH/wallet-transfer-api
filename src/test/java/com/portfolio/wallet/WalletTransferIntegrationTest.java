@@ -316,6 +316,22 @@ class WalletTransferIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.title").value("Invalid Request"));
 
+        mockMvc.perform(post("/api/v1/wallets")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"ownerName": "Alice", "currency": "XTS", "initialBalanceCents": 100}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Invalid Request"));
+
+        mockMvc.perform(post("/api/v1/wallets")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"ownerName": "Caribbean User", "currency": "XCD", "initialBalanceCents": 100}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.currency").value("XCD"));
+
         long walletId = createWallet("PagedUser", "USD", 500L);
         mockMvc.perform(get("/api/v1/wallets/{id}/ledger", walletId)
                         .param("page", "2147483647")
