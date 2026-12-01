@@ -20,6 +20,9 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  jackson:
+    deserialization:
+      accept-float-as-int: false
 
 server:
   port: 8080

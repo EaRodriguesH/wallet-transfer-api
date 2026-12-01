@@ -24,6 +24,7 @@ import java.util.Currency;
 public class WalletService {
 
     private static final int MAX_PAGE_SIZE = 100;
+    private static final int MAX_PAGE_NUMBER = 10_000;
 
     private final WalletRepository walletRepository;
     private final LedgerEntryRepository ledgerEntryRepository;
@@ -68,20 +69,28 @@ public class WalletService {
 
     @Transactional(readOnly = true)
     public PagedResponse<LedgerEntryResponse> getLedger(Long walletId, int page, int size) {
+        if (page < 0 || page > MAX_PAGE_NUMBER) {
+            throw new InvalidTransferException("Parameter 'page' must be between 0 and " + MAX_PAGE_NUMBER);
+        }
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw new InvalidTransferException("Parameter 'size' must be between 1 and " + MAX_PAGE_SIZE);
+        }
         if (!walletRepository.existsById(walletId)) {
             throw new ResourceNotFoundException("Wallet not found: " + walletId);
         }
-        int safePage = Math.max(page, 0);
-        int safeSize = Math.clamp(size, 1, MAX_PAGE_SIZE);
         Page<LedgerEntryResponse> result = ledgerEntryRepository
-                .findByWalletIdOrderByIdDesc(walletId, PageRequest.of(safePage, safeSize))
+                .findByWalletIdOrderByIdDesc(walletId, PageRequest.of(page, size))
                 .map(LedgerEntryResponse::from);
         return PagedResponse.from(result);
     }
 
     private void validateIsoCurrency(String currencyCode) {
         try {
-            Currency.getInstance(currencyCode);
+            Currency currency = Currency.getInstance(currencyCode);
+            if (currencyCode.startsWith("X") || currency.getDefaultFractionDigits() != 2) {
+                throw new InvalidTransferException(
+                        "Currency must be a standard 2-decimal ISO-4217 currency: " + currencyCode);
+            }
         } catch (IllegalArgumentException ex) {
             throw new InvalidTransferException("Unsupported ISO-4217 currency code: " + currencyCode);
         }

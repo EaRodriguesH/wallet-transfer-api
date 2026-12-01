@@ -58,6 +58,13 @@ public class TransferExecutor {
         Wallet secondLocked = walletRepository.findByIdForUpdate(secondId)
                 .orElseThrow(() -> new ResourceNotFoundException("Wallet not found: " + secondId));
 
+        // Re-check idempotency after acquiring deterministic locks so concurrent retries
+        // when balance only covers one transfer return the original transfer instead of 422.
+        Optional<Transfer> existingAfterLock = transferRepository.findByIdempotencyKey(idempotencyKey);
+        if (existingAfterLock.isPresent()) {
+            return buildReplayResult(existingAfterLock.get(), requestHash);
+        }
+
         Wallet source = request.sourceWalletId().equals(firstId) ? firstLocked : secondLocked;
         Wallet target = request.targetWalletId().equals(firstId) ? firstLocked : secondLocked;
 

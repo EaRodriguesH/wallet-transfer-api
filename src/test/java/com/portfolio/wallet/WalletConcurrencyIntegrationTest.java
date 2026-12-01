@@ -195,6 +195,48 @@ class WalletConcurrencyIntegrationTest {
         }
     }
 
+    @Test
+    void shouldReplayConcurrentSameIdempotencyKeyWhenBalanceCoversOnlyOnce() throws Exception {
+        long sourceId = createWallet("ExactBalanceSource", "USD", 1_000L);
+        long targetId = createWallet("ExactBalanceTarget", "USD", 0L);
+
+        int threads = 10;
+        CountDownLatch ready = new CountDownLatch(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+
+        try {
+            List<Future<ResponseEntity<TransferResponse>>> futures = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                futures.add(pool.submit(() -> {
+                    ready.countDown();
+                    start.await(5, TimeUnit.SECONDS);
+                    return postTransfer("exact-balance-idem", sourceId, targetId, 1_000L);
+                }));
+            }
+
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+
+            List<ResponseEntity<TransferResponse>> responses = new ArrayList<>();
+            for (Future<ResponseEntity<TransferResponse>> future : futures) {
+                responses.add(future.get(15, TimeUnit.SECONDS));
+            }
+
+            assertThat(responses).allSatisfy(r -> assertThat(r.getStatusCode()).isEqualTo(HttpStatus.CREATED));
+            Set<Long> transferIds = responses.stream().map(r -> r.getBody().id()).collect(Collectors.toSet());
+            assertThat(transferIds).hasSize(1);
+            assertThat(transferRepository.count()).isEqualTo(1);
+
+            WalletResponse source = restTemplate.getForObject("/api/v1/wallets/{id}", WalletResponse.class, sourceId);
+            WalletResponse target = restTemplate.getForObject("/api/v1/wallets/{id}", WalletResponse.class, targetId);
+            assertThat(source.balanceCents()).isZero();
+            assertThat(target.balanceCents()).isEqualTo(1_000L);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
     private long createWallet(String owner, String currency, long initialCents) {
         ResponseEntity<WalletResponse> response = restTemplate.postForEntity(
                 "/api/v1/wallets",

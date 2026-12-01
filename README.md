@@ -100,7 +100,7 @@ curl -i -X POST http://localhost:8080/api/v1/transfers \
 - **Banco em memória (H2 + Flyway)**: pensado para execução local e testes offline sem infraestrutura externa; os dados são perdidos ao encerrar o processo.
 - **Sem autenticação/autorização**: endpoints são abertos para facilitar demonstração e testes locais.
 - **Retenção de chaves de idempotência**: as chaves ficam gravadas na tabela `transfers` sem expiração automática (TTL) nem limpeza em segundo plano.
-- **Escopo de moeda única por transferência**: transferências exigem que origem e destino tenham a mesma moeda ISO-4217 (sem conversão cambial).
+- **Escopo de moeda única por transferência**: aceita apenas moedas ISO-4217 padrão de 2 casas decimais (ex.: `USD`, `BRL`, `EUR`; rejeita pseudo-moedas como `XXX` e moedas sem centavos); transferências exigem mesma moeda na origem e no destino (sem conversão cambial).
 - **Sem estorno ou depósito posterior**: apenas saldo inicial na criação da carteira e transferências entre carteiras.
 
 ---
@@ -201,5 +201,5 @@ curl -i -X POST http://localhost:8080/api/v1/transfers \
 - **In-memory database (H2 + Flyway)**: designed for local execution and offline tests without external infrastructure; data is lost when the process stops.
 - **No authentication/authorization**: endpoints are open for local demonstration and testing.
 - **Idempotency key retention**: keys are stored in the `transfers` table without automatic TTL expiration or background pruning.
-- **Same-currency transfers only**: source and target wallets must share the same ISO-4217 currency (no FX conversion).
+- **Same-currency transfers only**: accepts standard 2-decimal ISO-4217 currencies (e.g., `USD`, `BRL`, `EUR`; rejects pseudo-currencies such as `XXX` and zero-decimal currencies); source and target wallets must share the same currency (no FX conversion).
 - **No refunds or subsequent deposits**: only initial wallet funding and wallet-to-wallet transfers are implemented.

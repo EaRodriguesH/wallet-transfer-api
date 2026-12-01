@@ -290,6 +290,38 @@ class WalletTransferIntegrationTest {
         mockMvc.perform(get("/api/v1/does-not-exist"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));
+
+        // Reject float/string coercion for integer cent fields and pseudo-currency XXX
+        mockMvc.perform(post("/api/v1/wallets")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"ownerName": "Alice", "currency": "USD", "initialBalanceCents": 10.9}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Malformed Request"));
+
+        mockMvc.perform(post("/api/v1/wallets")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"ownerName": "Alice", "currency": "USD", "initialBalanceCents": "5"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Malformed Request"));
+
+        mockMvc.perform(post("/api/v1/wallets")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"ownerName": "Alice", "currency": "XXX", "initialBalanceCents": 100}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Invalid Request"));
+
+        long walletId = createWallet("PagedUser", "USD", 500L);
+        mockMvc.perform(get("/api/v1/wallets/{id}/ledger", walletId)
+                        .param("page", "2147483647")
+                        .param("size", "100"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Invalid Request"));
     }
 
     private long createWallet(String ownerName, String currency, long initialBalanceCents) throws Exception {
