@@ -34,17 +34,33 @@ API REST em Java 21 + Spring Boot 3.5 para carteiras digitais e transferências 
 
 ### Como rodar e testar
 
-**Pré-requisitos:** Java 21. O Maven Wrapper está incluído.
+**Pré-requisitos:** Java 21 (o Maven Wrapper está incluído). **Docker** é opcional — necessário apenas para rodar os testes de concorrência contra PostgreSQL real via Testcontainers (`*IT`).
 
 **Linux / macOS:**
 ```bash
+# Suíte completa: unitários + integração/concorrência em H2 + PostgreSQL real (requer Docker)
 ./mvnw -B clean verify
+
+# Sem Docker: unitários + integração/concorrência em H2 (pula os *IT do Postgres)
+./mvnw -B test
+# ou para empacotar sem rodar os *IT:
+./mvnw -B clean verify -DskipITs
+
+# Subir a API localmente (H2 em memória)
 ./mvnw spring-boot:run
 ```
 
 **Windows (PowerShell 5.1+):**
 ```powershell
+# Suíte completa: unitários + integração/concorrência em H2 + PostgreSQL real (requer Docker)
 .\mvnw.cmd -B clean verify
+
+# Sem Docker: unitários + integração/concorrência em H2 (pula os *IT do Postgres)
+.\mvnw.cmd -B test
+# ou para empacotar sem rodar os *IT:
+.\mvnw.cmd -B clean verify -DskipITs
+
+# Subir a API localmente (H2 em memória)
 .\mvnw.cmd spring-boot:run
 ```
 
@@ -97,7 +113,7 @@ curl -i -X POST http://localhost:8080/api/v1/transfers \
 
 ### Decisões técnicas e limitações
 
-- **Banco em memória (H2 + Flyway)**: pensado para execução local e testes offline sem infraestrutura externa; os dados são perdidos ao encerrar o processo.
+- **Banco em memória (H2 + Flyway) e validação em PostgreSQL real (Testcontainers)**: a execução local padrão usa H2 em memória para rodar e testar sem infraestrutura externa (dados são perdidos ao encerrar o processo). Os mesmos cenários de concorrência, deadlock, idempotência e constraint `CHECK (balance_cents >= 0)` também rodam contra PostgreSQL 16 real via Testcontainers (`WalletConcurrencyPostgresIT`) durante `clean verify`.
 - **Sem autenticação/autorização**: endpoints são abertos para facilitar demonstração e testes locais.
 - **Retenção de chaves de idempotência**: as chaves ficam gravadas na tabela `transfers` sem expiração automática (TTL) nem limpeza em segundo plano.
 - **Escopo de moeda única por transferência**: aceita apenas moedas ISO-4217 padrão de 2 casas decimais (ex.: `USD`, `BRL`, `EUR`; rejeita pseudo-moedas como `XXX` e moedas sem centavos); transferências exigem mesma moeda na origem e no destino (sem conversão cambial).
@@ -135,17 +151,33 @@ REST API in Java 21 + Spring Boot 3.5 for digital wallets and transfers with **d
 
 ### How to run and test
 
-**Prerequisites:** Java 21. Maven Wrapper is included.
+**Prerequisites:** Java 21 (Maven Wrapper is included). **Docker** is optional — required only to run the real PostgreSQL concurrency tests via Testcontainers (`*IT`).
 
 **Linux / macOS:**
 ```bash
+# Full suite: unit + H2 integration/concurrency + real PostgreSQL via Testcontainers (requires Docker)
 ./mvnw -B clean verify
+
+# Without Docker: unit + H2 integration/concurrency tests (skips Postgres *IT)
+./mvnw -B test
+# or package without running *IT:
+./mvnw -B clean verify -DskipITs
+
+# Run the API locally (in-memory H2)
 ./mvnw spring-boot:run
 ```
 
 **Windows (PowerShell 5.1+):**
 ```powershell
+# Full suite: unit + H2 integration/concurrency + real PostgreSQL via Testcontainers (requires Docker)
 .\mvnw.cmd -B clean verify
+
+# Without Docker: unit + H2 integration/concurrency tests (skips Postgres *IT)
+.\mvnw.cmd -B test
+# or package without running *IT:
+.\mvnw.cmd -B clean verify -DskipITs
+
+# Run the API locally (in-memory H2)
 .\mvnw.cmd spring-boot:run
 ```
 
@@ -198,7 +230,7 @@ curl -i -X POST http://localhost:8080/api/v1/transfers \
 
 ### Technical decisions and limitations
 
-- **In-memory database (H2 + Flyway)**: designed for local execution and offline tests without external infrastructure; data is lost when the process stops.
+- **In-memory database (H2 + Flyway) and real PostgreSQL verification (Testcontainers)**: default local execution uses in-memory H2 so the API and core tests run without external infrastructure (data is lost on shutdown). The same concurrency, deadlock, idempotency, and `CHECK (balance_cents >= 0)` scenarios are also verified against real PostgreSQL 16 via Testcontainers (`WalletConcurrencyPostgresIT`) during `clean verify`.
 - **No authentication/authorization**: endpoints are open for local demonstration and testing.
 - **Idempotency key retention**: keys are stored in the `transfers` table without automatic TTL expiration or background pruning.
 - **Same-currency transfers only**: accepts standard 2-decimal ISO-4217 currencies (e.g., `USD`, `BRL`, `EUR`; rejects pseudo-currencies such as `XXX` and zero-decimal currencies); source and target wallets must share the same currency (no FX conversion).
